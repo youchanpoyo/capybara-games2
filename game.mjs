@@ -1,5 +1,5 @@
-import { M } from "./master.mjs";
-import { tau, clamp, swept } from "./geometry.mjs";
+import { M } from "./master.mjs?v=0.2.2";
+import { tau, clamp, swept } from "./geometry.mjs?v=0.2.2";
 const { cos, sin, atan2, abs, random, min, max } = Math;
 const { width: W, gun: G, boss: B, enemy: E, drop: D, step: dt, radius: R } = M;
 export function time(seconds) {
@@ -12,14 +12,32 @@ export function time(seconds) {
     pad(n % 60)
   );
 }
+// Rotate successive rings around one stationary origin. Each bullet
+// then moves straight, leaving a continuous sloping gap between columns.
+export function ringAngle(wave, round) {
+  const { shots } = B.burst;
+  const burst = Math.floor(round / shots);
+  const t = (round % shots) / (shots - 1);
+  const pattern = B.patterns[(wave + burst) % B.patterns.length];
+  const turn = B.rotation * (shots - 1);
+  switch (pattern) {
+    case "right":
+      return -turn * t;
+    case "accelerate":
+      return turn * t * (0.5 + 0.5 * t);
+    case "brake":
+      return -turn * t * (1.5 - 0.5 * t);
+    case "bend":
+      return turn * t * (1 - t) * 1.5;
+    case "reverseBend":
+      return -turn * t * (1 - t) * 1.5;
+    default:
+      return turn * t;
+  }
+}
 export function fan(level, axis) {
-  const span = B.arc[level],
-    n = B.count[level];
-  return Array.from(
-    { length: n },
-    (_, i) =>
-      axis + ((tau * span) / 360) * (i / (span === 360 ? n : n - 1) - 0.5),
-  );
+  const n = B.count[level];
+  return Array.from({ length: n }, (_, i) => axis + (tau * i) / n);
 }
 export function bullet(x, y, a, speed, kind, boss = false) {
   return {
@@ -62,7 +80,7 @@ export class Game {
     this.fx = [];
   }
   get level() {
-    return min(this.wave, B.arc.length - 1);
+    return min(this.wave, B.count.length - 1);
   }
   move(dx, dy) {
     this.x = clamp(this.x + dx, R, W - R);
@@ -165,7 +183,9 @@ export class Game {
       this.boss.total = this.boss.hp;
       this.foes.push(this.boss);
     }
-    if (!this.boss && (this.spawn -= dt) <= 0) {
+    // The boss owns the entire firing step, including its approach.
+    if (this.boss) return this.updateBoss(this.boss);
+    if ((this.spawn -= dt) <= 0) {
       this.spawn = max(E.min, E.interval - l * E.intervalStep);
       const [r, v, hp, aim] =
         E.kinds[this.t < 2 ? 0 : Math.floor(random() * E.kinds.length)];
@@ -180,41 +200,38 @@ export class Game {
       });
     }
     for (const f of this.foes) {
-      if (f.boss) {
-        f.y = min(B.y, f.y + dt * B.approach);
-        if (f.y < B.y) continue;
-        f.life += dt;
-        f.x = W / 2 + B.sway * sin(f.life * B.frequency);
-        if ((f.fire -= dt) <= 0) {
-          const pattern = Math.max(l, B.initialBarrage);
-          f.fire += B.period[pattern];
-          if (distance(this, f) < M.safeSpawn) continue;
-          const axis =
-            B.arc[pattern] === 360
-              ? f.round * B.rotation
-              : atan2(this.y - f.y, this.x - f.x);
-          for (const a of fan(pattern, axis))
-            this.bullets.push(
-              bullet(f.x, f.y, a, B.speed[pattern], this.wave % 12, true),
-            );
-          f.round++;
-        }
-      } else {
-        f.y += dt * f.v;
-        if ((f.fire -= dt) <= 0) {
-          f.fire += E.fire;
-          if (distance(this, f) < M.safeSpawn) continue;
-          this.bullets.push(
-            bullet(
-              f.x,
-              f.y,
-              f.aim ? atan2(this.y - f.y, this.x - f.x) : tau / 4,
-              E.bullet + l * E.bulletStep,
-              0,
-            ),
-          );
-        }
+      f.y += dt * f.v;
+      if ((f.fire -= dt) > 0) continue;
+      f.fire += E.fire;
+      if (distance(this, f) < M.safeSpawn) continue;
+      const limit = (E.aimHalfAngle * tau) / 360;
+      const offset =
+        f.aim && this.y > f.y
+          ? clamp(atan2(this.x - f.x, this.y - f.y), -limit, limit)
+          : 0;
+      this.bullets.push(
+        bullet(f.x, f.y, tau / 4 - offset, E.bullet + l * E.bulletStep, 0),
+      );
+    }
+  }
+  updateBoss(f) {
+    f.y = min(B.y, f.y + dt * B.approach);
+    if (f.y < B.y) return;
+    // Hold the origin still as each ring rotates to form diagonal lanes.
+    const shot = f.round % B.burst.shots;
+    if (shot === 0) f.life += dt;
+    f.x = W / 2 + B.sway * sin(f.life * B.frequency);
+    if ((f.fire -= dt) <= 1e-9) {
+      if (distance(this, f) < M.safeSpawn) {
+        f.round += (B.burst.shots - shot) % B.burst.shots;
+        f.fire += B.burst.rest;
+        return;
       }
+      f.fire += shot + 1 === B.burst.shots ? B.burst.rest : B.burst.interval;
+      const axis = ringAngle(this.wave, f.round);
+      for (const a of fan(this.level, axis))
+        this.bullets.push(bullet(f.x, f.y, a, B.speed, this.wave % 12, true));
+      f.round++;
     }
   }
   reward(f) {

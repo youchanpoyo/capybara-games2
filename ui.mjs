@@ -1,6 +1,6 @@
-import { M } from "./master.mjs";
-import { Game, time } from "./game.mjs";
-import { fit, icon, render, bloom, preview } from "./render.mjs";
+import { M } from "./master.mjs?v=0.2.2";
+import { Game, time } from "./game.mjs?v=0.2.2";
+import { fit, icon, render, bloom, preview } from "./render.mjs?v=0.2.2";
 const $ = (s) => document.querySelector(s);
 const glyphs = {
   N: "M0 32V0H9L23 18V0H32V32H23L9 14V32Z",
@@ -12,6 +12,7 @@ const glyphs = {
   M: "M0 32V0H9L16 12L23 0H32V32H23V15L16 26L9 15V32Z",
 };
 document.title = M.title;
+$("#version").textContent = "v" + M.version;
 $("h1").ariaLabel = M.title;
 if ([...M.title].every((v) => glyphs[v] || v === " "))
   $("h1").innerHTML = [...M.title]

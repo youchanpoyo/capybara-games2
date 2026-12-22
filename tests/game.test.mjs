@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Game, bullet, fan, time } from "../game.mjs";
-import { M } from "../master.mjs";
-import { touches, shapes, tau } from "../geometry.mjs";
+import { Game, bullet, fan, ringAngle, time } from "../game.mjs?v=0.2.2";
+import { M } from "../master.mjs?v=0.2.2";
+import { touches, shapes, tau, clamp } from "../geometry.mjs?v=0.2.2";
 const run = (g, n) => {
   for (let i = 0; i < n; i++) g.step();
 };
@@ -123,11 +123,11 @@ test("single fan, boss death clears field, ordinary enemies return", () => {
   run(g, 270);
   assert(g.boss);
   assert.equal(g.level, 0);
-  assert.equal(g.bullets.length, 71);
+  assert.equal(g.bullets.length, 20);
   assert.equal(g.boss.total, M.boss.hp[0]);
   assert(Math.abs(Math.hypot(g.bullets[0].vx, g.bullets[0].vy) - 150) < 1e-8);
   assert(g.bullets.some((b) => b.vy < 0) && g.bullets.some((b) => b.vy > 0));
-  run(g, 62);
+  run(g, 12);
   assert.equal(g.boss.round, 2);
   assert(g.bullets.every((b) => b.boss && b.kind === 0));
   g.boss.hp = 0;
@@ -139,19 +139,15 @@ test("single fan, boss death clears field, ordinary enemies return", () => {
   assert(g.foes.some((f) => !f.boss));
 });
 test("fan spacing, no seam duplication, difficulty cap", () => {
-  let density = 0;
-  M.boss.arc.forEach((arc, i) => {
+  let previous = Infinity;
+  M.boss.count.forEach((n, i) => {
     const a = fan(i, 0);
-    assert(a.length / arc >= density - 0.04);
-    density = a.length / arc;
-    assert(
-      Math.abs(
-        a.at(-1) -
-          a[0] -
-          ((tau * arc) / 360) * (arc === 360 ? 1 - 1 / a.length : 1),
-      ) < 1e-8,
-    );
+    assert.equal(a.length, n);
+    assert(tau / n < previous);
+    previous = tau / n;
+    assert(Math.abs(tau - a.at(-1) - tau / n) < 1e-8);
   });
+  assert.equal(new Set(M.boss.patterns.map((_, i) => ringAngle(i, 4))).size, 6);
   const g = quiet();
   g.wave = 50;
   assert.equal(g.level, 6);
@@ -190,4 +186,100 @@ test("upgrade cooldown gates even perfect kills without blocking boss hearts", (
   next.wave = 2;
   for (let i = 0; i < 3; i++) next.reward(next);
   assert.equal(next.nextUpgrade, 6);
+});
+test("normal fire stays forward, with aim limited on both sides", () => {
+  for (const [x, y, aim, angle] of [
+    [0, 220, true, -35],
+    [390, 220, true, 35],
+    [390, 120, true, 0],
+    [390, 220, false, 0],
+    [205, 300, true, (Math.atan(0.1) * 360) / tau],
+  ]) {
+    const g = quiet();
+    g.x = x;
+    g.y = y;
+    g.foes.push({ x: 195, y: 200, v: 0, fire: 0, aim });
+    g.enemies();
+    const [b] = g.bullets;
+    assert(b.vy > 0 && !b.boss);
+    assert(Math.abs((Math.atan2(b.vx, b.vy) * 360) / tau - angle) < 1e-8);
+  }
+});
+test("boss phase clears pending hits and exclusively fires for all 12 shapes", () => {
+  for (let wave = 0; wave < 12; wave++) {
+    const g = quiet();
+    g.wave = wave;
+    g.next = g.spawn = 0;
+    const enemy = { x: 150, y: 100, v: 0, fire: 0, hp: 5, r: 10, aim: true };
+    g.foes.push(enemy);
+    hit(g);
+    g.step();
+    assert.equal(g.life, 3);
+    assert.equal(g.bullets.length, 0);
+    assert.deepEqual(g.foes, [g.boss]);
+    // Even a stale enemy reference cannot fire during the boss phase.
+    g.foes.push(enemy);
+    for (let i = 0; i < 600; i++) {
+      g.enemies();
+      assert.equal(g.spawn, 0);
+      assert.equal(enemy.fire, 0);
+    }
+    assert(g.boss.round >= 4);
+    assert.equal(g.bullets.length, M.boss.count[g.level] * g.boss.round);
+    assert(g.bullets.every((b) => b.boss && b.kind === wave));
+    assert(g.bullets.some((b) => b.vy < 0) && g.bullets.some((b) => b.vy > 0));
+  }
+});
+
+test("boss rotates a short wave then pauses for two seconds", () => {
+  const g = quiet();
+  g.next = 0;
+  g.step();
+  const f = g.boss;
+  f.y = M.boss.y;
+  f.fire = M.step;
+  const times = [];
+  for (let tick = 0; tick <= 374; tick++) {
+    const before = f.round;
+    g.enemies();
+    if (f.round !== before) times.push(tick);
+  }
+  assert.deepEqual(
+    times,
+    [0, 12, 24, 36, 48, 60, 72, 84, 96, 108, 120, 132, 372],
+  );
+  for (let j = 1; j < 12; j++) {
+    assert.equal(g.bullets[0].x, g.bullets[j * 20].x);
+    assert(Math.abs(g.bullets[j * 20].a - g.bullets[0].a - j * 0.02) < 1e-8);
+  }
+});
+
+test("moving diagonally through each pattern avoids all 12 shapes without a shield", () => {
+  for (let wave = 0; wave < 12; wave++) {
+    for (let pattern = 0; pattern < M.boss.patterns.length; pattern++) {
+      const g = quiet();
+      g.wave = wave;
+      g.next = 0;
+      g.step();
+      const f = g.boss;
+      f.y = M.boss.y;
+      f.fire = M.step;
+      f.hp = Infinity;
+      const first = ((pattern + 6 - (wave % 6)) % 6) * 12;
+      f.round = first;
+      const gap = tau / M.boss.count[g.level];
+      // Move toward the boss and across the gap between two adjacent columns.
+      for (let tick = 0; tick < 510; tick++) {
+        const time = tick * M.step;
+        const r = 450 - 70 * clamp(time - 3, 0, 0.75);
+        const position = clamp((time - r / M.boss.speed) / 0.1, 0, 11);
+        const angle = tau / 4 - gap / 2 + ringAngle(wave, first + position);
+        const x = 195 + Math.cos(angle) * r,
+          y = M.boss.y + Math.sin(angle) * r;
+        g.move(x - g.x, y - g.y);
+        g.step();
+      }
+      assert.equal(g.life, 3, "shape " + wave + " pattern " + pattern);
+    }
+  }
 });

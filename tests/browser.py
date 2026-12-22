@@ -13,8 +13,12 @@ with sync_playwright() as pw:
     page.on("console",lambda m: errors.append(m.text) if m.type=="error" else None)
     ev, tap = page.evaluate, page.tap
     page.goto(url)
-    assert ev("async()=>document.title===(await import('./master.mjs')).M.title")
-    print(url,ev("async()=> (await import('./master.mjs')).M.version"),flush=True)
+    ev("""async()=>{
+        const query = new URL(document.querySelector('script[type=module]').src).search
+        const {M} = await import('./master.mjs'+query)
+        if(document.title!==M.title || query!=='?v='+M.version) throw Error('release mismatch')
+    }""")
+    print(url,page.inner_text("#version"),flush=True)
     tap("#config")
     assert page.locator("#palette button").count()==24
     for i in range(4):
@@ -34,7 +38,7 @@ with sync_playwright() as pw:
     assert ev("JSON.parse(localStorage['capybara-games2.v1']).colors")==[1,2,3,4]
     tap("#save")
     # Capture a game instance only in this isolated test page.
-    ev("""async()=>{const {Game}=await import('./game.mjs')
+    ev("""async()=>{const {Game}=await import('./game.mjs'+new URL(document.querySelector('script[type=module]').src).search)
     const step=Game.prototype.step
     Game.prototype.step=function(){window.run=this;step.call(this)}}""")
     page.context.set_offline(True)

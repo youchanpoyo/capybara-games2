@@ -36,4 +36,11 @@ python3 tests/browser.py http://127.0.0.1:8123/
 - master.mjs の M.title で仮名を変更します。ロゴ用字形がない場合は通常の文字で表示します。バランスは調整表を参照してください。
 - game.mjs は固定時間更新、geometry.mjs は形状と判定、render.mjs は描画、ui.mjs は入力・保存・画面・効果音を担当します。
 - index.html をルートに置き、GitHub の Settings → Pages → Deploy from a branch の配信元は gh-pages と / (root) です。.nojekyll を含め、テスト済みの main を `git push origin main`、続いて `git push origin main:gh-pages` で反映し、Pages のビルド成功を確認してください。
-- 更新時は M.version を変更し、配信先から読み込んだ版とコミット内容を照合します。公開先でも上の画面テストを行います。
+- 更新時は必ず M.version を上げ、`node scripts/version.mjs` を実行してHTML、CSS参照と全モジュールの読み込みURLを同期します。`node scripts/version.mjs --check` とテストを通し、変更をまとめてコミットしてください。公開したら配信先から読み込んだ版とコミット内容を照合します。公開先でも上の画面テストを行います。
+
+
+## 再読み込み
+
+Safariで通常の再読み込みを行い、タイトル下部の版番号を確認します。公開直後はGitHub Pagesの配信切り替えに時間がかかる場合があります。サイトデータの消去はBESTと設定も消すので避けてください。
+
+`python3 -m playwright install webkit chromium` の後、`python3 tests/reload.py` でキャッシュ有効時の版切り替えと保存データ維持を検証できます。

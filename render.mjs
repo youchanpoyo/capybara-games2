@@ -1,5 +1,6 @@
-import { M } from "./master.mjs";
-import { shapes, tau } from "./geometry.mjs";
+import { ringAngle, fan } from "./game.mjs?v=0.2.2";
+import { M } from "./master.mjs?v=0.2.2";
+import { shapes, tau } from "./geometry.mjs?v=0.2.2";
 const { sin, cos, min, PI } = Math;
 export function fit(canvas, w = M.width) {
   const box = canvas.getBoundingClientRect(),
@@ -188,15 +189,21 @@ export function preview(c, t, colors) {
       { x: 195, y: y - ((t * 170 + i * 36) % 252) },
       color(colors[1], t, i),
     );
-  for (let j = 0; j < 4; j++) {
-    const age = (t + j * 0.57) % 2.28;
-    for (let i = 0; i < 14; i++) {
-      const a = 0.16 + ((PI - 0.32) * i) / 13;
+  const { shots, interval, rest } = M.boss.burst;
+  const cycle = (shots - 1) * interval + rest;
+
+  for (let j = 0; j < shots; j++) {
+    const elapsed = t - j * interval;
+    if (elapsed < 0) continue;
+    const age = elapsed % cycle;
+    const round = Math.floor(elapsed / cycle) * shots + j;
+    const angles = fan(0, ringAngle(0, round));
+    for (const [i, a] of angles.entries()) {
       enemyBullet(
         c,
         {
-          x: 195 + 100 * age * cos(a),
-          y: 100 * age * sin(a),
+          x: 195 + M.boss.speed * age * cos(a),
+          y: M.boss.speed * age * sin(a),
           a,
           kind: 4,
           age,
@@ -207,6 +214,8 @@ export function preview(c, t, colors) {
         i,
       );
     }
+  }
+  for (let j = 0; j < 4; j++) {
     for (const x of [33, 357])
       enemyBullet(
         c,
