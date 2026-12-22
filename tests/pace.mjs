@@ -2,7 +2,7 @@
 let seed = 1;
 Math.random = () =>
   (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 2 ** 32;
-const { Game } = await import("../game.mjs?v=0.2.2");
+const { Game } = await import("../game.mjs?v=0.2.3");
 const samples = [30, 60, 120];
 const levels = samples.map(() => []);
 for (let i = 1; i <= 100; i++) {

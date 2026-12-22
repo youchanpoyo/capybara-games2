@@ -1,5 +1,5 @@
-import { M } from "./master.mjs?v=0.2.2";
-import { tau, clamp, swept } from "./geometry.mjs?v=0.2.2";
+import { M } from "./master.mjs?v=0.2.3";
+import { tau, clamp, swept } from "./geometry.mjs?v=0.2.3";
 const { cos, sin, atan2, abs, random, min, max } = Math;
 const { width: W, gun: G, boss: B, enemy: E, drop: D, step: dt, radius: R } = M;
 export function time(seconds) {

@@ -1,7 +1,7 @@
 // 試遊用の仮設定。距離は横幅390の論理座標、時間は秒。
 export const M = {
   title: "NOVA BLOOM",
-  version: "0.2.2",
+  version: "0.2.3",
   width: 390,
   step: 1 / 120,
   radius: 5,
@@ -88,10 +88,10 @@ export const M = {
     approach: 80,
     sway: 93,
     frequency: 0.73,
-    count: [20, 24, 28, 32, 36, 40, 44],
+    count: [24, 28, 32, 36, 40, 44, 48],
     speed: 150,
     patterns: ["left", "right", "accelerate", "brake", "bend", "reverseBend"],
-    burst: { shots: 12, interval: 0.1, rest: 2 },
+    burst: { shots: 18, interval: 0.1, rest: 2 },
     hp: [65, 145, 290, 520, 820, 1200, 1600],
     minFight: 6,
   },

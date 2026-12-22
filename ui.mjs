@@ -1,6 +1,6 @@
-import { M } from "./master.mjs?v=0.2.2";
-import { Game, time } from "./game.mjs?v=0.2.2";
-import { fit, icon, render, bloom, preview } from "./render.mjs?v=0.2.2";
+import { M } from "./master.mjs?v=0.2.3";
+import { Game, time } from "./game.mjs?v=0.2.3";
+import { fit, icon, render, bloom, preview } from "./render.mjs?v=0.2.3";
 const $ = (s) => document.querySelector(s);
 const glyphs = {
   N: "M0 32V0H9L23 18V0H32V32H23L9 14V32Z",

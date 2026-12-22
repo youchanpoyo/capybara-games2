@@ -1,6 +1,6 @@
-import { ringAngle, fan } from "./game.mjs?v=0.2.2";
-import { M } from "./master.mjs?v=0.2.2";
-import { shapes, tau } from "./geometry.mjs?v=0.2.2";
+import { ringAngle, fan } from "./game.mjs?v=0.2.3";
+import { M } from "./master.mjs?v=0.2.3";
+import { shapes, tau } from "./geometry.mjs?v=0.2.3";
 const { sin, cos, min, PI } = Math;
 export function fit(canvas, w = M.width) {
   const box = canvas.getBoundingClientRect(),
@@ -32,12 +32,18 @@ const paths = shapes.map((points) => {
   path.closePath();
   return path;
 });
-function draw(c, x, y, a, kind, color) {
+function draw(c, x, y, a, kind, color, core = false) {
   c.save();
   c.translate(x, y);
   c.rotate(a);
   c.fillStyle = color;
   c.fill(paths[kind]);
+  if (core) {
+    c.clip(paths[kind]);
+    c.scale(0.64, 0.64);
+    c.fillStyle = "#ffffffcb";
+    c.fill(paths[kind]);
+  }
   c.restore();
 }
 const icons = [
@@ -113,7 +119,8 @@ function enemyBullet(c, b, colors, t, i) {
     b.y,
     b.a,
     b.kind,
-    color(colors[b.boss ? 3 : 2], t, b.tint ?? i, b.boss ? b.age * 0.75 : 1),
+    color(colors[b.boss ? 3 : 2], t, b.tint ?? i, b.boss ? b.age * 0.6 : 1),
+    b.boss,
   );
 }
 function player(c, x, y, t, shield, index) {

@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Game, bullet, fan, ringAngle, time } from "../game.mjs?v=0.2.2";
-import { M } from "../master.mjs?v=0.2.2";
-import { touches, shapes, tau, clamp } from "../geometry.mjs?v=0.2.2";
+import { Game, bullet, fan, ringAngle, time } from "../game.mjs?v=0.2.3";
+import { M } from "../master.mjs?v=0.2.3";
+import { touches, shapes, tau, clamp } from "../geometry.mjs?v=0.2.3";
 const run = (g, n) => {
   for (let i = 0; i < n; i++) g.step();
 };
@@ -123,7 +123,7 @@ test("single fan, boss death clears field, ordinary enemies return", () => {
   run(g, 270);
   assert(g.boss);
   assert.equal(g.level, 0);
-  assert.equal(g.bullets.length, 20);
+  assert.equal(g.bullets.length, 24);
   assert.equal(g.boss.total, M.boss.hp[0]);
   assert(Math.abs(Math.hypot(g.bullets[0].vx, g.bullets[0].vy) - 150) < 1e-8);
   assert(g.bullets.some((b) => b.vy < 0) && g.bullets.some((b) => b.vy > 0));
@@ -239,18 +239,18 @@ test("boss rotates a short wave then pauses for two seconds", () => {
   f.y = M.boss.y;
   f.fire = M.step;
   const times = [];
-  for (let tick = 0; tick <= 374; tick++) {
+  for (let tick = 0; tick <= 446; tick++) {
     const before = f.round;
     g.enemies();
     if (f.round !== before) times.push(tick);
   }
-  assert.deepEqual(
-    times,
-    [0, 12, 24, 36, 48, 60, 72, 84, 96, 108, 120, 132, 372],
-  );
-  for (let j = 1; j < 12; j++) {
-    assert.equal(g.bullets[0].x, g.bullets[j * 20].x);
-    assert(Math.abs(g.bullets[j * 20].a - g.bullets[0].a - j * 0.02) < 1e-8);
+  assert.deepEqual(times, [
+    ...Array.from({ length: 18 }, (_, i) => i * 12),
+    444,
+  ]);
+  for (let j = 1; j < 18; j++) {
+    assert.equal(g.bullets[0].x, g.bullets[j * 24].x);
+    assert(Math.abs(g.bullets[j * 24].a - g.bullets[0].a - j * 0.02) < 1e-8);
   }
 });
 
@@ -265,15 +265,18 @@ test("moving diagonally through each pattern avoids all 12 shapes without a shie
       f.y = M.boss.y;
       f.fire = M.step;
       f.hp = Infinity;
-      const first = ((pattern + 6 - (wave % 6)) % 6) * 12;
+      const first = ((pattern + 6 - (wave % 6)) % 6) * 18;
       f.round = first;
       const gap = tau / M.boss.count[g.level];
       // Move toward the boss and across the gap between two adjacent columns.
-      for (let tick = 0; tick < 510; tick++) {
+      for (let tick = 0; tick < 600; tick++) {
         const time = tick * M.step;
-        const r = 450 - 70 * clamp(time - 3, 0, 0.75);
-        const position = clamp((time - r / M.boss.speed) / 0.1, 0, 11);
-        const angle = tau / 4 - gap / 2 + ringAngle(wave, first + position);
+        const r = 450 - 45 * clamp(time - 3, 0, 1.3);
+        const position = clamp((time - r / M.boss.speed) / 0.1, 0, 17);
+        const angle =
+          tau / 4 +
+          ((pattern % 2 ? 1 : -1) * gap) / 2 +
+          ringAngle(wave, first + position);
         const x = 195 + Math.cos(angle) * r,
           y = M.boss.y + Math.sin(angle) * r;
         g.move(x - g.x, y - g.y);
