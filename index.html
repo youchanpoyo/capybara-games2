@@ -7,13 +7,13 @@
   />
   <meta name="theme-color" content="#000000" />
   <link rel="icon" href="data:," />
-  <link rel="stylesheet" href="./style.css?v=0.2.3" />
+  <link rel="stylesheet" href="./style.css?v=0.3.0" />
   <title>STG</title>
   <main>
     <section id="home">
       <div class="brand">
         <h1></h1>
-        <small>SURVIVAL SHOOTING</small>
+        <small>BULLET DODGE</small>
       </div>
       <canvas id="art" aria-hidden="true"></canvas>
       <div class="menu">
@@ -37,7 +37,7 @@
             <circle cx="12" cy="12" r="3.5" /></svg
           >設定
         </button>
-        <p>ドラッグで移動　・　自動射撃　<span id="version"></span></p>
+        <p>ドラッグで弾を避けよう　<span id="version"></span></p>
       </div>
     </section>
     <section id="play" hidden>
@@ -51,7 +51,10 @@
           </svg>
         </button>
       </header>
-      <div id="levels"></div>
+      <div id="wave">
+        <span id="number"></span><span id="pattern"></span>
+        <div id="track"><div id="progress"></div></div>
+      </div>
       <canvas id="field"></canvas>
     </section>
     <section id="overlay" hidden>
@@ -93,5 +96,5 @@
       </footer>
     </section>
   </main>
-  <script type="module" src="./ui.mjs?v=0.2.3"></script>
+  <script type="module" src="./ui.mjs?v=0.3.0"></script>
 </html>

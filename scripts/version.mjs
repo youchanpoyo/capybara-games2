@@ -8,6 +8,7 @@ const files = [
   ...readdirSync(root).filter((name) => name.endsWith(".mjs")),
   "tests/game.test.mjs",
   "tests/pace.mjs",
+  "tests/routes.mjs",
 ];
 for (const file of files) {
   const url = new URL(file, root);

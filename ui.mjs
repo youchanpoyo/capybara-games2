@@ -1,6 +1,6 @@
-import { M } from "./master.mjs?v=0.2.3";
-import { Game, time } from "./game.mjs?v=0.2.3";
-import { fit, icon, render, bloom, preview } from "./render.mjs?v=0.2.3";
+import { M } from "./master.mjs?v=0.3.0";
+import { Game, time } from "./game.mjs?v=0.3.0";
+import { fit, render, bloom, preview } from "./render.mjs?v=0.3.0";
 const $ = (s) => document.querySelector(s);
 const glyphs = {
   N: "M0 32V0H9L23 18V0H32V32H23L9 14V32Z",
@@ -67,7 +67,7 @@ function unlock() {
 function beep(name) {
   if (!audio || !prefs.sound) return;
   const t = audio.currentTime;
-  if (t - lastSound[name] < (name === "shot" ? M.audio.interval : 0.04)) return;
+  if (t - lastSound[name] < 0.04) return;
   lastSound[name] = t;
   const [start, end, len, volume] = M.audio.tones[name],
     o = audio.createOscillator(),
@@ -82,13 +82,7 @@ function beep(name) {
 }
 const field = $("#field"),
   hearts = $("#hearts"),
-  levels = $("#levels");
-const meters = M.labels.map((label) => {
-  const el = document.createElement("div");
-  el.innerHTML = "<canvas></canvas>" + label;
-  levels.append(el);
-  return el;
-});
+  progress = $("#progress");
 let state,
   g,
   c,
@@ -97,25 +91,33 @@ let state,
   acc = 0,
   hud = "";
 function update() {
+  progress.style.transform = "scaleX(" + (1 - g.elapsed / M.waveSeconds) + ")";
   const clock = time(g.t),
-    id = [clock, g.life, g.maxLife, ...g.lv].join("/");
+    id = [clock, g.life, g.wave].join("/");
   if (id === hud) return;
   hud = id;
   $("strong").textContent = clock;
-  hearts.innerHTML = Array.from({ length: M.cap }, (_, i) => {
-    const col = i < g.life ? "#ff648d" : i < g.maxLife ? "#788392" : "none";
+  hearts.innerHTML = Array.from({ length: M.lives }, (_, i) => {
+    const col = i < g.life ? "#ff648d" : "#444d58";
     return (
       '<svg viewBox="-11 -11 22 22"><path fill="' +
       col +
       '" d="M0 9C-20 -4 -6 -13 0 -6C6 -13 20 -4 0 9Z"/></svg>'
     );
   }).join("");
-  hearts.ariaLabel = g.life + " / " + g.maxLife;
-  meters.forEach((el, i) => {
-    const ctx = fit(el.firstChild, 36);
-    icon(ctx, i, 18, 18, g.lv[i]);
-    el.ariaLabel = M.labels[i] + " Lv." + g.lv[i];
-  });
+  hearts.ariaLabel = g.life + " / " + M.lives;
+  $("#number").textContent = "WAVE " + String(g.wave + 1).padStart(2, "0");
+  const direction =
+    g.pattern.family === 0
+      ? ""
+      : g.pattern.family === 1
+        ? g.fromBottom
+          ? " ↑"
+          : " ↓"
+        : g.mirror
+          ? " ←"
+          : " →";
+  $("#pattern").textContent = g.pattern.name + direction;
 }
 function resize() {
   drag = null;
@@ -251,7 +253,7 @@ const swatch = (i) =>
     : i === 23
       ? "conic-gradient(#ff527d 25%,#fcea6e 25% 50%,#5cfbc1 50% 75%,#a398ff 75%)"
       : M.palette[i];
-const tabs = ["自機", "自機弾", "通常敵弾", "ボス弾幕"].map((name, i) => {
+const tabs = ["自機", "縦の波", "横の波", "放射"].map((name, i) => {
   const b = document.createElement("button");
   b.textContent = name;
   b.onclick = () => {

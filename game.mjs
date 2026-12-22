@@ -1,7 +1,7 @@
-import { M } from "./master.mjs?v=0.2.3";
-import { tau, clamp, swept } from "./geometry.mjs?v=0.2.3";
+import { M } from "./master.mjs?v=0.3.0";
+import { tau, clamp, swept } from "./geometry.mjs?v=0.3.0";
 const { cos, sin, atan2, abs, random, min, max } = Math;
-const { width: W, gun: G, boss: B, enemy: E, drop: D, step: dt, radius: R } = M;
+const { width: W, radial: B, step: dt, radius: R } = M;
 export function time(seconds) {
   const n = Math.floor(seconds),
     pad = (v) => String(v).padStart(2, "0");
@@ -12,34 +12,22 @@ export function time(seconds) {
     pad(n % 60)
   );
 }
-// Rotate successive rings around one stationary origin. Each bullet
-// then moves straight, leaving a continuous sloping gap between columns.
-export function ringAngle(wave, round) {
-  const { shots } = B.burst;
-  const burst = Math.floor(round / shots);
-  const t = (round % shots) / (shots - 1);
-  const pattern = B.patterns[(wave + burst) % B.patterns.length];
-  const turn = B.rotation * (shots - 1);
-  switch (pattern) {
-    case "right":
-      return -turn * t;
-    case "accelerate":
-      return turn * t * (0.5 + 0.5 * t);
-    case "brake":
-      return -turn * t * (1.5 - 0.5 * t);
-    case "bend":
-      return turn * t * (1 - t) * 1.5;
-    case "reverseBend":
-      return -turn * t * (1 - t) * 1.5;
-    default:
-      return turn * t;
+// Draw from each family without replacement. Always start with the signature spiral.
+function deck(first, random) {
+  const groups = M.patterns.map((list, family) =>
+    list.map(([name, mode, kind]) => ({ name, mode, kind, family })),
+  );
+  const order = [];
+  for (let i = 0; i < M.patterns[0].length; i++) {
+    for (const group of groups) {
+      const index =
+        first && !order.length ? 0 : Math.floor(random() * group.length);
+      order.push(group.splice(index, 1)[0]);
+    }
   }
+  return order;
 }
-export function fan(level, axis) {
-  const n = B.count[level];
-  return Array.from({ length: n }, (_, i) => axis + (tau * i) / n);
-}
-export function bullet(x, y, a, speed, kind, boss = false) {
+export function bullet(x, y, a, speed, kind, tint = 0) {
   return {
     x,
     y,
@@ -47,275 +35,217 @@ export function bullet(x, y, a, speed, kind, boss = false) {
     vx: speed * cos(a),
     vy: speed * sin(a),
     kind,
-    boss,
     age: 0,
-    tint: Math.floor(Math.abs(a * 30) + x) % 7,
+    tint,
     spin: [6, 7, 9, 10].includes(kind) ? 1.7 : 0,
   };
 }
-const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+export function ringAngle(mode, j) {
+  const t = j / (B.shots - 1);
+  switch (mode) {
+    case "bend":
+      return B.rotation * j * 1.5 * (1 - t);
+    case "accelerate":
+      return B.rotation * j * (0.5 + 0.5 * t);
+    case "rings":
+      return Math.floor(j / 4) * 0.055;
+    case "pinwheel":
+      return 0.16 * sin(t * 4);
+    default:
+      return B.rotation * j;
+  }
+}
 export class Game {
-  constructor(h, offset, sound = () => {}) {
+  constructor(h, offset, sound = () => {}, random = Math.random) {
     this.h = h;
     this.sound = sound;
+    this.random = random;
     this.x = this.oldX = W / 2;
     this.y = this.oldY = max(h * 0.55, h - offset - 58);
-    this.t =
-      this.ticks =
-      this.wave =
-      this.fire =
-      this.seek =
-      this.shield =
-      this.kills =
-        0;
-    this.nextUpgrade = 0;
-    this.spawn = 0.25;
-    this.next = B.gap;
-    this.life = this.maxLife = M.lives;
-    this.lv = M.labels.map(() => 0);
-    this.foes = [];
-    this.shots = [];
-    this.items = [];
-    this.bullets = [];
-    this.fx = [];
+    this.ticks = this.t = this.shield = 0;
+    this.life = M.lives;
+    this.queue = [];
+    this.wave = -1;
+    this.begin();
   }
   get level() {
-    return min(this.wave, B.count.length - 1);
+    return min(Math.floor(this.wave / M.levelEvery), M.speed.length - 1);
+  }
+  begin() {
+    this.wave++;
+    if (!this.queue.length) this.queue = deck(this.wave === 0, this.random);
+    this.pattern = this.queue.shift();
+    this.elapsed = this.fire = this.row = 0;
+    this.bullets = [];
+    // Choose an entry edge with room to react and keep it for this wave.
+    this.mirror = this.x < W / 2;
+    this.fromBottom =
+      this.y < this.h * 0.4 ||
+      (this.pattern.mode === "rise" && this.h - this.y >= 195);
+    this.sign = this.random() < 0.5 ? -1 : 1;
+    // Start with the leading rows already visible, leaving reaction space.
+    const speed = M.speed[this.level];
+    const distance =
+      this.pattern.family === 2
+        ? this.mirror
+          ? W - this.x
+          : this.x
+        : this.fromBottom
+          ? this.h - this.y
+          : this.y;
+    const ahead = clamp(
+      (distance - (this.pattern.family === 0 ? 305 : 210)) / (speed * 1.25),
+      0,
+      2.3,
+    );
+    this.fire = -ahead;
+    while (this.fire < 0) this.emit();
+    if (this.wave && this.wave % M.healEvery === 0 && this.life < M.lives) {
+      this.life++;
+      this.sound("heal");
+    } else this.sound("wave");
   }
   move(dx, dy) {
     this.x = clamp(this.x + dx, R, W - R);
     this.y = clamp(this.y + dy, R, this.h - R);
   }
-  options() {
-    const count = G.clones[this.lv[1]];
-    return Array.from({ length: count }, (_, i) => ({
-      x: clamp(
-        this.x + (i % 2 ? -1 : 1) * Math.ceil((i + 1) / 2) * G.spacing,
-        4,
-        W - 4,
-      ),
-      y: min(this.h - 5, this.y + 12 + Math.floor(i / 2) * 8),
-    }));
+  add(x, y, a, speed, i) {
+    if ((x - this.x) ** 2 + (y - this.y) ** 2 < M.safeSpawn ** 2) return;
+    const b = bullet(x, y, a, speed, this.pattern.kind, i);
+    b.age = max(0, -this.fire);
+    b.x += b.vx * b.age;
+    b.y += b.vy * b.age;
+    this.bullets.push(b);
   }
-  shoot() {
-    const [way, , laser, seek, rate, power] = this.lv,
-      dmg = G.power[power];
-    if ((this.fire -= dt) <= 0) {
-      this.fire += G.period[rate];
-      this.sound("shot");
-      const half = (G.ways[way] - 1) / 2;
-      for (const p of [this, ...this.options()]) {
-        for (let j = -half; j <= half; j++) {
-          const a = j * G.spread;
-          this.shots.push({
-            x: p.x,
-            y: p.y,
-            vx: G.speed * sin(a),
-            vy: -G.speed * cos(a),
-            dmg: dmg * (p === this ? 1 : G.assist),
-            small: p !== this,
-          });
-        }
+  radial(speed) {
+    const { mode } = this.pattern;
+    const j = this.row % B.shots,
+      burst = Math.floor(this.row / B.shots);
+    const n = M.rays[this.level];
+    const height = min(110, this.h * 0.21);
+    const x = W * (0.5 + 0.18 * sin(burst * 2.4)),
+      y = this.fromBottom ? this.h - height : height;
+    const angle =
+      ringAngle(mode, j) * this.sign * (burst % 2 ? -1 : 1) + burst * 0.12;
+    for (let i = 0; i < n; i++) {
+      const a = (tau * i) / n + angle;
+      const factor =
+        mode === "petal"
+          ? 1 + 0.16 * cos(5 * (a - angle))
+          : mode === "pinwheel"
+            ? 1 + 0.1 * cos(4 * a)
+            : 1;
+      this.add(x, y, a, speed * factor, i);
+    }
+    return j === B.shots - 1
+      ? B.cycle - (B.shots - 1) * B.interval
+      : B.interval;
+  }
+  // Emit parallel rows with moving gaps. A row's phase is fixed at release,
+  // so players can read the same corridor as it travels across the screen.
+  curtain(speed, side) {
+    const mode = this.pattern.mode,
+      k = this.row,
+      span = side ? this.h : W;
+    const reverse = side ? this.mirror : this.fromBottom;
+    const dir = side ? (reverse ? tau / 2 : 0) : reverse ? -tau / 4 : tau / 4;
+    const edge = reverse ? (side ? W : this.h) + 6 : -6;
+    const phase = k * 0.14;
+    const gap = M.gap[this.level],
+      pitch = side ? min(260, span * 0.56) : W;
+    let spacing = 19,
+      delay = 0.22;
+    let center = pitch * (0.5 + this.sign * 0.27 * sin(phase));
+    let width = gap;
+    switch (mode) {
+      case "rain":
+        spacing = 65 - this.level * 3;
+        delay = 0.36;
+        break;
+      case "river":
+        delay = 0.16;
+        break;
+      case "tide":
+        delay = 0.17;
+        break;
+      case "rise":
+        if (k % 6 >= 4) return delay;
+        center = W * (0.5 + 0.29 * cos(phase * 0.75));
+        break;
+      case "fold":
+        center = W * (0.5 + 0.29 * abs(sin(phase)) * this.sign);
+        break;
+      case "braid":
+        center = W * (0.5 + 0.24 * sin(phase));
+        break;
+      case "hourglass":
+        center = W * (0.5 + 0.19 * sin(phase));
+        width += 105 * (1 + cos(phase)) * 0.5;
+        break;
+      case "steps":
+        center = pitch * (0.5 + 0.25 * sin(k * 0.85));
+        delay = 0.65;
+        break;
+      case "ripple":
+        center = pitch * (0.5 + 0.25 * cos(phase * 1.4));
+        break;
+      case "moon":
+        center = pitch * (0.5 + 0.26 * sin(phase * 0.7));
+        break;
+      case "curtain":
+        center = pitch * (0.5 + 0.25 * sin(phase * 0.55));
+        width += 24 * (1 + cos(phase));
+        break;
+      case "zigzag":
+        center =
+          pitch * (0.5 + ((0.23 * 2) / Math.PI) * Math.asin(sin(phase * 1.7)));
+        break;
+    }
+    for (let i = 0; i <= Math.ceil(span / spacing); i++) {
+      let pos = i * spacing;
+      const local = pos % pitch;
+      // Leave regular breaks between clusters so these waves can also
+      // be crossed between rows rather than following one fixed route.
+      if (mode === "ripple" && k % 7 >= 4) continue;
+      if (mode === "zigzag" && k % 5 >= 3) continue;
+      if (mode === "hourglass" && k % 8 >= 6) continue;
+      if (mode === "rain") {
+        pos += (k * 17) % spacing;
+      } else {
+        if (abs(local - center) < width / 2) continue;
+        if (mode === "braid" && abs(local - (pitch - center)) < width / 2)
+          continue;
+        if (mode === "fold" && abs(local - (pitch - center)) < width / 2)
+          continue;
       }
+      const factor =
+        mode === "moon"
+          ? 1 + 0.22 * cos((tau * pos) / span)
+          : mode === "fold"
+            ? 1 - 0.24 * abs((2 * pos) / span - 1)
+            : mode === "rain"
+              ? 1 + 0.16 * sin(i * 3 + k)
+              : 1;
+      this.add(side ? edge : pos, side ? pos : edge, dir, speed * factor, i);
     }
-    if (laser)
-      for (const f of this.foes)
-        if (abs(f.x - this.x) <= f.r + laser && f.y < this.y)
-          f.hp -= G.laser[laser] * dmg * dt * G.laserDps;
-    if (seek && (this.seek -= dt) <= 0) {
-      this.seek += G.seekDelay;
-      for (let i = 0; i < G.seek[seek]; i++)
-        this.shots.push({
-          x: this.x,
-          y: this.y,
-          vx: 0,
-          vy: -G.seekSpeed,
-          seek: true,
-          dmg: dmg * G.seekMultiplier,
-          target: this.foes[i % this.foes.length],
-        });
-    }
+    return delay;
   }
-  attacks() {
-    for (const s of this.shots) {
-      if (s.seek) {
-        if (!s.target || s.target.hp <= 0 || s.target.y > this.h)
-          s.target = this.foes[0];
-        if (s.target) {
-          const a = atan2(s.target.y - s.y, s.target.x - s.x);
-          s.vx = cos(a) * G.seekSpeed;
-          s.vy = sin(a) * G.seekSpeed;
-        }
-      }
-      s.x += s.vx * dt;
-      s.y += s.vy * dt;
-      for (const f of this.foes)
-        if (f.hp > 0 && abs(s.x - f.x) < f.r + 2 && distance(f, s) <= f.r + 2) {
-          f.hp -= s.dmg;
-          s.dead = true;
-          break;
-        }
-    }
-    this.shots = this.shots.filter(
-      (s) => !s.dead && s.y >= 0 && s.y < this.h && s.x >= 0 && s.x <= W,
-    );
-  }
-  enemies() {
-    const l = this.level;
-    if (!this.boss && this.t >= this.next) {
-      this.bullets.length = this.foes.length = 0;
-      const [way, clones, laser, seek, rate, power] = this.lv;
-      const strength =
-        G.power[power] *
-        ((min(3, G.ways[way]) * (1 + clones * G.assist)) / G.period[rate] +
-          G.laserDps * laser +
-          (G.seekMultiplier * seek) / G.seekDelay);
-      this.boss = {
-        boss: true,
-        r: B.r,
-        x: W / 2,
-        y: -B.r,
-        fire: B.firstShot,
-        round: 0,
-        life: 0,
-        hp: max(B.hp[l], B.minFight * strength),
-      };
-      this.boss.total = this.boss.hp;
-      this.foes.push(this.boss);
-    }
-    // The boss owns the entire firing step, including its approach.
-    if (this.boss) return this.updateBoss(this.boss);
-    if ((this.spawn -= dt) <= 0) {
-      this.spawn = max(E.min, E.interval - l * E.intervalStep);
-      const [r, v, hp, aim] =
-        E.kinds[this.t < 2 ? 0 : Math.floor(random() * E.kinds.length)];
-      this.foes.push({
-        r,
-        v,
-        hp: hp * (1 + l * E.hpScale),
-        aim,
-        x: this.t < 1 ? W / 2 : r + random() * (W - 2 * r),
-        y: -r,
-        fire: E.firstShot,
-      });
-    }
-    for (const f of this.foes) {
-      f.y += dt * f.v;
-      if ((f.fire -= dt) > 0) continue;
-      f.fire += E.fire;
-      if (distance(this, f) < M.safeSpawn) continue;
-      const limit = (E.aimHalfAngle * tau) / 360;
-      const offset =
-        f.aim && this.y > f.y
-          ? clamp(atan2(this.x - f.x, this.y - f.y), -limit, limit)
-          : 0;
-      this.bullets.push(
-        bullet(f.x, f.y, tau / 4 - offset, E.bullet + l * E.bulletStep, 0),
-      );
-    }
-  }
-  updateBoss(f) {
-    f.y = min(B.y, f.y + dt * B.approach);
-    if (f.y < B.y) return;
-    // Hold the origin still as each ring rotates to form diagonal lanes.
-    const shot = f.round % B.burst.shots;
-    if (shot === 0) f.life += dt;
-    f.x = W / 2 + B.sway * sin(f.life * B.frequency);
-    if ((f.fire -= dt) <= 1e-9) {
-      if (distance(this, f) < M.safeSpawn) {
-        f.round += (B.burst.shots - shot) % B.burst.shots;
-        f.fire += B.burst.rest;
-        return;
-      }
-      f.fire += shot + 1 === B.burst.shots ? B.burst.rest : B.burst.interval;
-      const axis = ringAngle(this.wave, f.round);
-      for (const a of fan(this.level, axis))
-        this.bullets.push(bullet(f.x, f.y, a, B.speed, this.wave % 12, true));
-      f.round++;
-    }
-  }
-  reward(f) {
-    this.kills++;
-    this.sound(f.boss ? "boss" : "kill");
-    for (let i = 0; i < (f.boss ? 70 : 12); i++) {
-      const a = random() * tau,
-        v = 30 + random() * 145;
-      this.fx.push({
-        x: f.x,
-        y: f.y,
-        vx: v * cos(a),
-        vy: v * sin(a),
-        ttl: f.boss ? 0.8 : 0.32,
-      });
-    }
-    let type;
-    if (f.boss) {
-      this.wave++;
-      this.boss = null;
-      this.next = this.t + B.gap;
-      this.spawn = 0.75;
-      this.bullets.length = 0;
-      type = "max";
-    } else {
-      const n = random();
-      if (n < D.heal && this.life < this.maxLife) type = "heal";
-      else if (
-        this.t >= this.nextUpgrade &&
-        ((n >= D.heal && n < D.heal + D.upgrade) ||
-          (this.nextUpgrade === 0 && this.kills >= D.firstByKill))
-      ) {
-        const available = this.lv
-          .map((v, i) => (v < 5 ? i : null))
-          .filter((i) => i !== null && !this.items.some((d) => d.type === i));
-        if (available.length) {
-          type = available[Math.floor(random() * available.length)];
-          const stage = min(this.wave, D.upgradeGap.length - 1);
-          this.nextUpgrade = this.t + D.upgradeGap[stage];
-        }
-      }
-    }
-    if (type !== undefined)
-      this.items.push({ x: clamp(f.x, D.r, W - D.r), y: max(f.y, D.r), type });
-  }
-  collect(type) {
-    this.sound("get");
-    if (typeof type === "number") this.lv[type] = min(5, this.lv[type] + 1);
-    else {
-      if (type === "max") this.maxLife = min(M.cap, this.maxLife + 1);
-      this.life = min(this.maxLife, this.life + 1);
-    }
+  emit() {
+    const speed = M.speed[this.level];
+    const family = this.pattern.family;
+    this.fire +=
+      family === 0 ? this.radial(speed) : this.curtain(speed, family === 2);
+    this.row++;
   }
   step() {
     if (!this.life) return;
     this.t = ++this.ticks * dt;
+    this.elapsed += dt;
+    if (this.elapsed >= M.waveSeconds - 1e-8) this.begin();
     this.shield = max(0, this.shield - dt);
-    this.enemies();
-    this.shoot();
-    this.attacks();
-    this.foes = this.foes.filter((f) => {
-      if (f.hp <= 0) this.reward(f);
-      return f.hp > 0 && f.y < this.h + f.r;
-    });
-    this.items = this.items.filter((d) => {
-      d.y += D.speed * dt;
-      const dx = this.x - this.oldX,
-        dy = this.y - this.oldY;
-      const t = clamp(
-        ((d.x - this.oldX) * dx + (d.y - this.oldY) * dy) /
-          (dx * dx + dy * dy || 1),
-        0,
-        1,
-      );
-      if (
-        Math.hypot(d.x - this.oldX - t * dx, d.y - this.oldY - t * dy) <=
-        R + D.r
-      ) {
-        this.collect(d.type);
-        return false;
-      }
-      return d.y < this.h + D.r;
-    });
-    this.bullets = this.bullets.filter((b) => {
+    if ((this.fire -= dt) <= 1e-9) this.emit();
+    let count = 0;
+    for (const b of this.bullets) {
       b.x += b.dx = b.vx * dt;
       b.y += b.dy = b.vy * dt;
       b.a += b.turn = b.spin * dt;
@@ -324,15 +254,12 @@ export class Game {
         this.life--;
         this.shield = M.shield;
         this.sound("hit");
-        return false;
+        continue;
       }
-      return b.x >= -12 && b.x < W + 12 && b.y >= -12 && b.y < this.h + 12;
-    });
-    this.fx = this.fx.filter((p) => {
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      return (p.ttl -= dt) > 0;
-    });
+      if (b.x >= -12 && b.x < W + 12 && b.y >= -12 && b.y < this.h + 12)
+        this.bullets[count++] = b;
+    }
+    this.bullets.length = count;
     this.oldX = this.x;
     this.oldY = this.y;
   }

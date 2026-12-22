@@ -174,7 +174,7 @@ h2 {
   color: var(--mint);
 }
 header,
-#levels {
+#wave {
   display: flex;
   align-items: center;
   justify-content: space-around;
@@ -193,10 +193,12 @@ strong {
 }
 #hearts {
   display: flex;
+  justify-content: center;
+  gap: 3px;
   width: 32%;
 }
 #hearts svg {
-  width: 10%;
+  width: 17px;
   stroke: #63707e;
   stroke-width: 1.6;
 }
@@ -208,20 +210,28 @@ strong {
   color: white;
   font-size: 18px;
 }
-#levels {
-  padding-bottom: 6px;
-  border-bottom: 1px solid #191e23;
+#wave {
+  gap: 12px;
+  padding: 0 16px 10px;
+  font-size: 12px;
+  letter-spacing: 0.05em;
 }
-#levels div {
-  text-align: center;
-  font-size: 10px;
-  color: #bbc3cd;
+#number {
+  font: bold 12px monospace;
+  color: var(--mint);
+  letter-spacing: 0.1em;
+}
+#track {
   flex: 1;
+  height: 3px;
+  background: #263138;
+  border-radius: 2px;
+  overflow: hidden;
 }
-#levels canvas {
-  width: 36px;
-  height: 36px;
-  margin: 0 auto 2px;
+#progress {
+  height: 100%;
+  background: var(--mint);
+  transform-origin: left;
 }
 #settings {
   padding: 12px 6%;

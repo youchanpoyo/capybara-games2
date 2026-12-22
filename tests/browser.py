@@ -66,9 +66,9 @@ with sync_playwright() as pw:
         document.querySelector('strong').textContent=document.querySelector('header b').textContent='1:00:00'
         return elems.every((e,i)=>e.scrollWidth<=e.clientWidth+1&&(!i||e.getBoundingClientRect().left>=elems[i-1].getBoundingClientRect().right-.1))
         &&document.body.scrollWidth<=innerWidth && document.querySelector('#field').getBoundingClientRect().bottom<=innerHeight+1}"""),w
-    ev("run.shield=4;run.collect(1)")
+    ev("run.shield=4;run.begin()")
     page.wait_for_timeout(110)
-    assert page.locator("#levels div").nth(1).get_attribute("aria-label").endswith("1")
+    assert page.inner_text("#number")=="WAVE 02"
     page.wait_for_timeout(400)
     tap("#stop")
     page.wait_for_selector("#overlay")
@@ -88,7 +88,7 @@ with sync_playwright() as pw:
     best=page.inner_text("#overlay b")
     tap("#action")
     page.wait_for_function("run.life===3")
-    ev("run.wave=6;run.lv.fill(5);run.next=0;run.shield=60;for(let i=0;i<800;i++)run.step()")
+    ev("run.wave=18;run.shield=60;for(let i=0;i<100;i++)run.step()")
     assert ev("run.bullets.length")>100
     page.wait_for_timeout(450)
     tap("#stop");tap("#leave");tap("#action");tap("#leave");tap("#leave")
