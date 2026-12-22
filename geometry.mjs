@@ -55,11 +55,13 @@ export const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 export function touches(b, x, y, r) {
   const dx = x - b.x,
     dy = y - b.y;
-  if (dx * dx + dy * dy > (bounds[b.kind] + r) ** 2) return false;
+  const size = b.size ?? 1;
+  if (dx * dx + dy * dy > (bounds[b.kind] * size + r) ** 2) return false;
+  r /= size;
   const c = cos(b.a),
     s = sin(b.a),
-    u = dx * c + dy * s,
-    v = dy * c - dx * s;
+    u = (dx * c + dy * s) / size,
+    v = (dy * c - dx * s) / size;
   const poly = shapes[b.kind];
   let inside = false,
     [ax, ay] = poly.at(-1);
@@ -78,7 +80,7 @@ export function touches(b, x, y, r) {
 export function swept(b, p, r) {
   const dx = p.x - p.oldX - b.dx,
     dy = p.y - p.oldY - b.dy;
-  const limit = r + bounds[b.kind];
+  const limit = r + bounds[b.kind] * (b.size ?? 1);
   if (
     Math.abs(p.x - b.x) > limit + Math.abs(dx) ||
     Math.abs(p.y - b.y) > limit + Math.abs(dy)

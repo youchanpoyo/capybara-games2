@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Game, bullet, ringAngle, time } from "../game.mjs?v=0.3.0";
-import { M } from "../master.mjs?v=0.3.0";
-import { touches, shapes, tau, clamp } from "../geometry.mjs?v=0.3.0";
+import { Game, bullet, ringAngle, time } from "../game.mjs?v=0.4.0";
+import { M } from "../master.mjs?v=0.4.0";
+import { touches, shapes, tau, clamp } from "../geometry.mjs?v=0.4.0";
 const run = (g, n) => {
   for (let i = 0; i < n; i++) g.step();
 };

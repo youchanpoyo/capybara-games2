@@ -1,8 +1,8 @@
 // Search a single horizontal or vertical track, then replay the path
 // with the real collision code, with no invulnerability.
-import { Game } from "../game.mjs?v=0.3.0";
-import { M } from "../master.mjs?v=0.3.0";
-import { bounds } from "../geometry.mjs?v=0.3.0";
+import { Game } from "../game.mjs?v=0.4.0";
+import { M } from "../master.mjs?v=0.4.0";
+import { bounds } from "../geometry.mjs?v=0.4.0";
 const height = 800;
 function setup(index, sign) {
   const g = new Game(

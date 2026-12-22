@@ -1,7 +1,7 @@
-import { M } from "./master.mjs?v=0.3.0";
-import { tau, clamp, swept } from "./geometry.mjs?v=0.3.0";
-const { cos, sin, atan2, abs, random, min, max } = Math;
-const { width: W, radial: B, step: dt, radius: R } = M;
+import { M } from "./master.mjs?v=0.4.0";
+import { tau, clamp, swept } from "./geometry.mjs?v=0.4.0";
+const { cos, sin, abs, min, max, PI } = Math;
+const { width: W, step: dt, radius: R } = M;
 export function time(seconds) {
   const n = Math.floor(seconds),
     pad = (v) => String(v).padStart(2, "0");
@@ -15,7 +15,13 @@ export function time(seconds) {
 // Draw from each family without replacement. Always start with the signature spiral.
 function deck(first, random) {
   const groups = M.patterns.map((list, family) =>
-    list.map(([name, mode, kind]) => ({ name, mode, kind, family })),
+    list.map(([name, mode, kind, lobes = 1]) => ({
+      name,
+      mode,
+      kind,
+      lobes,
+      family,
+    })),
   );
   const order = [];
   for (let i = 0; i < M.patterns[0].length; i++) {
@@ -40,20 +46,134 @@ export function bullet(x, y, a, speed, kind, tint = 0) {
     spin: [6, 7, 9, 10].includes(kind) ? 1.7 : 0,
   };
 }
+// The angular offset bends the lanes. The speed profile gives each ring its silhouette.
 export function ringAngle(mode, j) {
-  const t = j / (B.shots - 1);
+  const a = j * 0.012;
   switch (mode) {
-    case "bend":
-      return B.rotation * j * 1.5 * (1 - t);
-    case "accelerate":
-      return B.rotation * j * (0.5 + 0.5 * t);
-    case "rings":
-      return Math.floor(j / 4) * 0.055;
-    case "pinwheel":
-      return 0.16 * sin(t * 4);
+    case "spiral":
+      return a;
+    case "reverse":
+      return -a;
+    case "double":
+      return a * 0.85;
+    case "swing":
+      return 0.17 * sin(j * 0.075);
+    case "turn":
+      return ((0.24 * 2) / PI) * Math.asin(sin(j * 0.09));
+    case "whirl":
+      return a + 0.09 * sin(j * 0.095);
+    case "galaxy":
+      return -0.008 * j + 0.065 * cos(j * 0.12);
+    case "willow":
+      return -0.12 * cos(j * 0.093);
+    case "snake":
+      return 0.09 * sin(j * 0.135) + 0.05 * sin(j * 0.055);
+    case "twins":
+      return 0.09 * sin(j * 0.085);
+    case "stagger":
+      return ((j % 2) * PI) / M.rays;
+    case "switch":
+      return 0.045 * sin((j * PI) / 6);
+    case "size":
+    case "density":
+      return a * 0.45;
+    case "dna":
+      return 0.08 * sin(j * 0.14);
+    case "kaleido":
+    case "wind":
+    case "sun":
+    case "lace":
+      return a * 0.7;
     default:
-      return B.rotation * j;
+      return 0;
   }
+}
+export function ringPoint(pattern, j, i, n, sign) {
+  const { mode, lobes: l } = pattern;
+  const base = (tau * i) / n,
+    z = base * l,
+    t = j * 0.16;
+  let a = base + sign * ringAngle(mode, j),
+    v = 1,
+    size = M.scale;
+  switch (mode) {
+    case "double":
+      a += (i % 2 ? 1 : -1) * 0.027;
+      break;
+    case "wind":
+      v += 0.13 * sin(z);
+      break;
+    case "galaxy":
+      v += 0.09 * cos(base * 3);
+      break;
+    case "twins":
+      a += 0.036 * cos(base * 2 + t);
+      break;
+    case "kaleido":
+      v += 0.13 * abs(cos(z)) + 0.045 * cos(z * 2);
+      break;
+    case "size":
+      size *= j % 2 ? 0.68 : 1.22;
+      break;
+    case "pace":
+      v += j % 2 ? 0.1 : -0.1;
+      break;
+    case "invert":
+      v += (j % 2 ? 1 : -1) * 0.075 * sin(z);
+      break;
+    case "breath":
+      v += 0.1 * sin(t);
+      break;
+    case "sine":
+      v += 0.09 * sin(z + t);
+      break;
+    case "polygon":
+      v = cos(PI / l) / cos(((base + PI / l) % (tau / l)) - PI / l);
+      break;
+    case "cluster":
+      a += 0.054 * sin(z);
+      v += 0.06 * cos(z);
+      break;
+    case "flower":
+      v += 0.14 * cos(z);
+      break;
+    case "sun":
+      v += 0.11 * cos(z) + 0.045 * sin(z * 2);
+      break;
+    case "lotus":
+      v += 0.18 * abs(sin(z / 2)) - 0.09;
+      break;
+    case "doubleFlower":
+      v += 0.11 * cos(z) + 0.07 * cos(2 * z);
+      break;
+    case "star":
+      v += ((0.19 * 2) / PI) * Math.asin(cos(z));
+      break;
+    case "snow":
+      v += 0.2 * cos(z / 2) ** 8 - 0.05;
+      break;
+    case "open":
+      v += 0.14 * cos(z) * sin(t * 0.6);
+      break;
+    case "lace":
+      v += 0.07 * cos(z) * cos(t);
+      break;
+    case "dna":
+      a += 0.032 * (i % 2 ? 1 : -1) * cos(t);
+      break;
+    case "bloom":
+      v += 0.13 * cos(z + t * 0.65);
+      break;
+    case "butterfly":
+      v += 0.1 * cos(z) - 0.13 * cos(base * 2);
+      break;
+  }
+  return { a, v, size };
+}
+export function speedAt(t) {
+  let speed = M.speed[0][1];
+  for (const [from, v] of M.speed) if (t >= from) speed = v;
+  return speed;
 }
 export class Game {
   constructor(h, offset, sound = () => {}, random = Math.random) {
@@ -68,182 +188,76 @@ export class Game {
     this.wave = -1;
     this.begin();
   }
-  get level() {
-    return min(Math.floor(this.wave / M.levelEvery), M.speed.length - 1);
+  get resting() {
+    return this.elapsed >= M.fireSeconds;
   }
   begin() {
     this.wave++;
     if (!this.queue.length) this.queue = deck(this.wave === 0, this.random);
     this.pattern = this.queue.shift();
+    if (!this.queue.length) this.queue = deck(false, this.random);
     this.elapsed = this.fire = this.row = 0;
-    this.bullets = [];
-    // Choose an entry edge with room to react and keep it for this wave.
-    this.mirror = this.x < W / 2;
-    this.fromBottom =
-      this.y < this.h * 0.4 ||
-      (this.pattern.mode === "rise" && this.h - this.y >= 195);
-    this.sign = this.random() < 0.5 ? -1 : 1;
-    // Start with the leading rows already visible, leaving reaction space.
-    const speed = M.speed[this.level];
-    const distance =
-      this.pattern.family === 2
-        ? this.mirror
-          ? W - this.x
-          : this.x
-        : this.fromBottom
-          ? this.h - this.y
-          : this.y;
-    const ahead = clamp(
-      (distance - (this.pattern.family === 0 ? 305 : 210)) / (speed * 1.25),
-      0,
-      2.3,
-    );
-    this.fire = -ahead;
-    while (this.fire < 0) this.emit();
+    if (this.wave === 0) {
+      this.bullets = [];
+      // Seed the opening spiral, keeping reaction space on short displays.
+      const rings = min(
+        M.warmRings,
+        Math.floor((this.y - this.originY - 115) / M.spacing),
+      );
+      for (let i = max(0, rings); i > 0; i--)
+        this.emit((i * M.spacing) / speedAt(0));
+    }
     if (this.wave && this.wave % M.healEvery === 0 && this.life < M.lives) {
       this.life++;
       this.sound("heal");
     } else this.sound("wave");
   }
+  get originY() {
+    return min(120, this.h * 0.2);
+  }
   move(dx, dy) {
     this.x = clamp(this.x + dx, R, W - R);
     this.y = clamp(this.y + dy, R, this.h - R);
   }
-  add(x, y, a, speed, i) {
-    if ((x - this.x) ** 2 + (y - this.y) ** 2 < M.safeSpawn ** 2) return;
-    const b = bullet(x, y, a, speed, this.pattern.kind, i);
-    b.age = max(0, -this.fire);
-    b.x += b.vx * b.age;
-    b.y += b.vy * b.age;
-    this.bullets.push(b);
-  }
-  radial(speed) {
-    const { mode } = this.pattern;
-    const j = this.row % B.shots,
-      burst = Math.floor(this.row / B.shots);
-    const n = M.rays[this.level];
-    const height = min(110, this.h * 0.21);
-    const x = W * (0.5 + 0.18 * sin(burst * 2.4)),
-      y = this.fromBottom ? this.h - height : height;
-    const angle =
-      ringAngle(mode, j) * this.sign * (burst % 2 ? -1 : 1) + burst * 0.12;
+  emit(age = 0) {
+    const j = this.row++,
+      p = this.pattern;
+    const speed = speedAt(this.t);
+    const n = p.mode === "density" && j % 2 ? M.rays / 2 : M.rays;
+    const x = W / 2 + (p.mode === "willow" ? 36 * sin(j * 0.065) : 0),
+      y = this.originY;
     for (let i = 0; i < n; i++) {
-      const a = (tau * i) / n + angle;
-      const factor =
-        mode === "petal"
-          ? 1 + 0.16 * cos(5 * (a - angle))
-          : mode === "pinwheel"
-            ? 1 + 0.1 * cos(4 * a)
-            : 1;
-      this.add(x, y, a, speed * factor, i);
-    }
-    return j === B.shots - 1
-      ? B.cycle - (B.shots - 1) * B.interval
-      : B.interval;
-  }
-  // Emit parallel rows with moving gaps. A row's phase is fixed at release,
-  // so players can read the same corridor as it travels across the screen.
-  curtain(speed, side) {
-    const mode = this.pattern.mode,
-      k = this.row,
-      span = side ? this.h : W;
-    const reverse = side ? this.mirror : this.fromBottom;
-    const dir = side ? (reverse ? tau / 2 : 0) : reverse ? -tau / 4 : tau / 4;
-    const edge = reverse ? (side ? W : this.h) + 6 : -6;
-    const phase = k * 0.14;
-    const gap = M.gap[this.level],
-      pitch = side ? min(260, span * 0.56) : W;
-    let spacing = 19,
-      delay = 0.22;
-    let center = pitch * (0.5 + this.sign * 0.27 * sin(phase));
-    let width = gap;
-    switch (mode) {
-      case "rain":
-        spacing = 65 - this.level * 3;
-        delay = 0.36;
-        break;
-      case "river":
-        delay = 0.16;
-        break;
-      case "tide":
-        delay = 0.17;
-        break;
-      case "rise":
-        if (k % 6 >= 4) return delay;
-        center = W * (0.5 + 0.29 * cos(phase * 0.75));
-        break;
-      case "fold":
-        center = W * (0.5 + 0.29 * abs(sin(phase)) * this.sign);
-        break;
-      case "braid":
-        center = W * (0.5 + 0.24 * sin(phase));
-        break;
-      case "hourglass":
-        center = W * (0.5 + 0.19 * sin(phase));
-        width += 105 * (1 + cos(phase)) * 0.5;
-        break;
-      case "steps":
-        center = pitch * (0.5 + 0.25 * sin(k * 0.85));
-        delay = 0.65;
-        break;
-      case "ripple":
-        center = pitch * (0.5 + 0.25 * cos(phase * 1.4));
-        break;
-      case "moon":
-        center = pitch * (0.5 + 0.26 * sin(phase * 0.7));
-        break;
-      case "curtain":
-        center = pitch * (0.5 + 0.25 * sin(phase * 0.55));
-        width += 24 * (1 + cos(phase));
-        break;
-      case "zigzag":
-        center =
-          pitch * (0.5 + ((0.23 * 2) / Math.PI) * Math.asin(sin(phase * 1.7)));
-        break;
-    }
-    for (let i = 0; i <= Math.ceil(span / spacing); i++) {
-      let pos = i * spacing;
-      const local = pos % pitch;
-      // Leave regular breaks between clusters so these waves can also
-      // be crossed between rows rather than following one fixed route.
-      if (mode === "ripple" && k % 7 >= 4) continue;
-      if (mode === "zigzag" && k % 5 >= 3) continue;
-      if (mode === "hourglass" && k % 8 >= 6) continue;
-      if (mode === "rain") {
-        pos += (k * 17) % spacing;
-      } else {
-        if (abs(local - center) < width / 2) continue;
-        if (mode === "braid" && abs(local - (pitch - center)) < width / 2)
-          continue;
-        if (mode === "fold" && abs(local - (pitch - center)) < width / 2)
-          continue;
+      let { a, v, size } = ringPoint(p, j, i, n, 1);
+      // Open a gently moving lane by nudging nearby rays toward its edges.
+      const lane = PI / 2 + 0.16 * sin(j * 0.065 + this.wave);
+      const diff = Math.atan2(sin(a - lane), cos(a - lane));
+      if (abs(diff) < 0.18)
+        a += (diff < 0 ? -1 : 1) * 0.067 * (1 - abs(diff) / 0.18);
+      const b = bullet(x, y, a, speed * v, p.kind, i);
+      b.size = size;
+      b.family = p.family;
+      b.age = age;
+      b.x += age * b.vx;
+      b.y += age * b.vy;
+      if ((b.x - this.x) ** 2 + (b.y - this.y) ** 2 < M.safeSpawn ** 2) {
+        // Never create a bullet on the player, even near the source.
+        if (age > 0) continue;
+        const shift = this.x < W / 2 ? 95 : -95;
+        b.x += shift;
       }
-      const factor =
-        mode === "moon"
-          ? 1 + 0.22 * cos((tau * pos) / span)
-          : mode === "fold"
-            ? 1 - 0.24 * abs((2 * pos) / span - 1)
-            : mode === "rain"
-              ? 1 + 0.16 * sin(i * 3 + k)
-              : 1;
-      this.add(side ? edge : pos, side ? pos : edge, dir, speed * factor, i);
+      this.bullets.push(b);
     }
-    return delay;
-  }
-  emit() {
-    const speed = M.speed[this.level];
-    const family = this.pattern.family;
-    this.fire +=
-      family === 0 ? this.radial(speed) : this.curtain(speed, family === 2);
-    this.row++;
   }
   step() {
     if (!this.life) return;
     this.t = ++this.ticks * dt;
     this.elapsed += dt;
-    if (this.elapsed >= M.waveSeconds - 1e-8) this.begin();
+    if (this.elapsed >= M.fireSeconds + M.pauseSeconds - 1e-8) this.begin();
     this.shield = max(0, this.shield - dt);
-    if ((this.fire -= dt) <= 1e-9) this.emit();
+    if (!this.resting && (this.fire -= dt) <= 1e-9) {
+      this.emit();
+      this.fire += M.spacing / speedAt(this.t);
+    }
     let count = 0;
     for (const b of this.bullets) {
       b.x += b.dx = b.vx * dt;

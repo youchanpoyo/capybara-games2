@@ -1,6 +1,6 @@
-import { M } from "./master.mjs?v=0.3.0";
-import { Game, time } from "./game.mjs?v=0.3.0";
-import { fit, render, bloom, preview } from "./render.mjs?v=0.3.0";
+import { M } from "./master.mjs?v=0.4.0";
+import { Game, time } from "./game.mjs?v=0.4.0";
+import { fit, render, bloom, preview } from "./render.mjs?v=0.4.0";
 const $ = (s) => document.querySelector(s);
 const glyphs = {
   N: "M0 32V0H9L23 18V0H32V32H23L9 14V32Z",
@@ -91,9 +91,10 @@ let state,
   acc = 0,
   hud = "";
 function update() {
-  progress.style.transform = "scaleX(" + (1 - g.elapsed / M.waveSeconds) + ")";
+  progress.style.transform =
+    "scaleX(" + (1 - g.elapsed / (M.fireSeconds + M.pauseSeconds)) + ")";
   const clock = time(g.t),
-    id = [clock, g.life, g.wave].join("/");
+    id = [clock, g.life, g.wave, g.resting].join("/");
   if (id === hud) return;
   hud = id;
   $("strong").textContent = clock;
@@ -107,17 +108,9 @@ function update() {
   }).join("");
   hearts.ariaLabel = g.life + " / " + M.lives;
   $("#number").textContent = "WAVE " + String(g.wave + 1).padStart(2, "0");
-  const direction =
-    g.pattern.family === 0
-      ? ""
-      : g.pattern.family === 1
-        ? g.fromBottom
-          ? " ↑"
-          : " ↓"
-        : g.mirror
-          ? " ←"
-          : " →";
-  $("#pattern").textContent = g.pattern.name + direction;
+  $("#pattern").textContent = g.resting
+    ? "次は " + g.queue[0].name
+    : g.pattern.name;
 }
 function resize() {
   drag = null;
@@ -253,7 +246,7 @@ const swatch = (i) =>
     : i === 23
       ? "conic-gradient(#ff527d 25%,#fcea6e 25% 50%,#5cfbc1 50% 75%,#a398ff 75%)"
       : M.palette[i];
-const tabs = ["自機", "縦の波", "横の波", "放射"].map((name, i) => {
+const tabs = ["自機", "円・波紋", "花・星", "螺旋"].map((name, i) => {
   const b = document.createElement("button");
   b.textContent = name;
   b.onclick = () => {

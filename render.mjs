@@ -1,6 +1,6 @@
-import { ringAngle } from "./game.mjs?v=0.3.0";
-import { M } from "./master.mjs?v=0.3.0";
-import { shapes, tau } from "./geometry.mjs?v=0.3.0";
+import { ringPoint } from "./game.mjs?v=0.4.0";
+import { M } from "./master.mjs?v=0.4.0";
+import { shapes, tau } from "./geometry.mjs?v=0.4.0";
 const { sin, cos, min, PI } = Math;
 export function fit(canvas, w = M.width) {
   const box = canvas.getBoundingClientRect(),
@@ -32,14 +32,15 @@ const paths = shapes.map((points) => {
   path.closePath();
   return path;
 });
-function draw(c, x, y, a, kind, color, core = false) {
+function draw(c, x, y, a, kind, color, core = false, size = 1) {
   c.save();
   c.translate(x, y);
   c.rotate(a);
+  c.scale(size, size);
   c.fillStyle = color;
   c.fill(paths[kind]);
   if (core) {
-    c.clip(paths[kind]);
+    if (kind === 5 || kind === 11) c.clip(paths[kind]);
     c.scale(0.64, 0.64);
     c.fillStyle = "#ffffffcb";
     c.fill(paths[kind]);
@@ -77,7 +78,7 @@ function player(c, x, y, t, shield, index) {
 }
 export function render(c, g, colors) {
   c.clearRect(0, 0, c.w, c.h);
-  const index = colors[[3, 1, 2][g.pattern.family]];
+  const inks = [colors[3], colors[1], colors[2]];
   for (const b of g.bullets) {
     draw(
       c,
@@ -85,38 +86,44 @@ export function render(c, g, colors) {
       b.y,
       b.a,
       b.kind,
-      color(index, g.t, b.tint, b.age * 0.6),
+      color(inks[b.family ?? 0], g.t, b.tint, b.age * 0.32),
       true,
+      b.size,
     );
   }
   player(c, g.x, g.y, g.t, g.shield, colors[0]);
 }
 export function preview(c, t, colors) {
   c.clearRect(0, 0, c.w, c.h);
-  for (let j = 0; j < 12; j++) {
-    const age = (t + j * 0.14) % 1.68;
-    for (let i = 0; i < 10; i++) {
-      const a = PI * (0.12 + i * 0.085) + ringAngle("spiral", j);
-      draw(
-        c,
-        195 + 110 * age * cos(a),
-        110 * age * sin(a),
-        a,
-        4,
-        color(colors[3], t, i, age * 0.6),
-        true,
-      );
+  for (let family = 0; family < 3; family++) {
+    const [, mode, kind, lobes] = M.patterns[family][0];
+    const x = 65 + 130 * family;
+    const radius = min(61, c.h * 0.37);
+    for (let k = 0; k < 6; k++) {
+      const age = (t + k * 0.28) % 1.68;
+      for (let i = 0; i < 18; i++) {
+        const { a, v } = ringPoint(
+          { mode, lobes },
+          Math.floor((t - age) / 0.28),
+          i,
+          18,
+          1,
+        );
+        const r = (age * radius * v) / 1.68;
+        draw(
+          c,
+          x + r * cos(a),
+          c.h * 0.44 + r * sin(a),
+          a,
+          kind,
+          color(colors[[3, 1, 2][family]], t, i, age * 0.6),
+          true,
+          0.64,
+        );
+      }
     }
   }
-  for (let i = 0; i < 6; i++) {
-    const y = (t * 88 + (i * c.h) / 6) % c.h;
-    draw(c, 25, y, PI / 2, 3, color(colors[1], t, i), true);
-    draw(c, 365, y, PI / 2, 3, color(colors[1], t, i), true);
-    const x = (t * 85 + i * 65) % 390;
-    if (Math.abs(x - 195) > 35)
-      draw(c, x, c.h - 20, 0, 8, color(colors[2], t, i), true);
-  }
-  player(c, 195, c.h - 20, t, 0, colors[0]);
+  player(c, 195, c.h - 10, t, 0, colors[0]);
 }
 export function bloom(c, t) {
   c.clearRect(0, 0, c.w, c.h);
