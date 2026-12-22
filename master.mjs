@@ -1,7 +1,7 @@
 // 試遊用の仮設定。距離は横幅390の論理座標、時間は秒。
 export const M = {
   title: "NOVA BLOOM",
-  version: "0.2.0",
+  version: "0.2.1",
   width: 390,
   step: 1 / 120,
   radius: 5,
@@ -53,7 +53,15 @@ export const M = {
     power: [1, 1.3, 1.6, 2, 2.5, 3],
     speed: 610,
   },
-  drop: { heal: 0.035, upgrade: 0.34, speed: 85, r: 14 },
+  drop: {
+    heal: 0.035,
+    upgrade: 0.22,
+    firstByKill: 3,
+    // 強化の出現から次の抽選までの秒数。ボス撃破数で選択。
+    upgradeGap: [8, 8, 6],
+    speed: 85,
+    r: 14,
+  },
   enemy: {
     interval: 0.86,
     intervalStep: 0.08,
@@ -79,6 +87,7 @@ export const M = {
     approach: 80,
     sway: 93,
     frequency: 0.73,
+    initialBarrage: 6,
     arc: [10, 30, 60, 120, 180, 270, 360],
     count: [2, 5, 10, 21, 33, 51, 71],
     speed: [94, 105, 115, 124, 133, 141, 150],

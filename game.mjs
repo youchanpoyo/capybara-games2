@@ -50,6 +50,7 @@ export class Game {
       this.shield =
       this.kills =
         0;
+    this.nextUpgrade = 0;
     this.spawn = 0.25;
     this.next = B.gap;
     this.life = this.maxLife = M.lives;
@@ -185,15 +186,16 @@ export class Game {
         f.life += dt;
         f.x = W / 2 + B.sway * sin(f.life * B.frequency);
         if ((f.fire -= dt) <= 0) {
-          f.fire += B.period[l];
+          const pattern = Math.max(l, B.initialBarrage);
+          f.fire += B.period[pattern];
           if (distance(this, f) < M.safeSpawn) continue;
           const axis =
-            B.arc[l] === 360
+            B.arc[pattern] === 360
               ? f.round * B.rotation
               : atan2(this.y - f.y, this.x - f.x);
-          for (const a of fan(l, axis))
+          for (const a of fan(pattern, axis))
             this.bullets.push(
-              bullet(f.x, f.y, a, B.speed[l], this.wave % 12, true),
+              bullet(f.x, f.y, a, B.speed[pattern], this.wave % 12, true),
             );
           f.round++;
         }
@@ -240,11 +242,19 @@ export class Game {
     } else {
       const n = random();
       if (n < D.heal && this.life < this.maxLife) type = "heal";
-      else if (n < D.heal + D.upgrade) {
+      else if (
+        this.t >= this.nextUpgrade &&
+        ((n >= D.heal && n < D.heal + D.upgrade) ||
+          (this.nextUpgrade === 0 && this.kills >= D.firstByKill))
+      ) {
         const available = this.lv
           .map((v, i) => (v < 5 ? i : null))
           .filter((i) => i !== null && !this.items.some((d) => d.type === i));
-        type = available[Math.floor(random() * available.length)];
+        if (available.length) {
+          type = available[Math.floor(random() * available.length)];
+          const stage = min(this.wave, D.upgradeGap.length - 1);
+          this.nextUpgrade = this.t + D.upgradeGap[stage];
+        }
       }
     }
     if (type !== undefined)

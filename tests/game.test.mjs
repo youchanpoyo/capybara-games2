@@ -100,12 +100,12 @@ test("hearts, cap and max level suppression", () => {
 test("ordinary kill, drop, pickup and harmless body overlap", () => {
   const g = quiet();
   g.foes.push({ x: g.x, y: g.y, r: 12, hp: 1, v: 0, fire: 0 });
-  const original = M.drop.upgrade;
+  const original = M.drop.firstByKill;
   try {
-    M.drop.upgrade = 1;
+    M.drop.firstByKill = 1;
     g.step();
   } finally {
-    M.drop.upgrade = original;
+    M.drop.firstByKill = original;
   }
   assert.equal(g.life, 3);
   assert.equal(g.kills, 1);
@@ -120,9 +120,15 @@ test("ordinary kill, drop, pickup and harmless body overlap", () => {
 test("single fan, boss death clears field, ordinary enemies return", () => {
   const g = new Game(720, 68);
   g.next = 0;
-  run(g, 340);
+  run(g, 270);
   assert(g.boss);
-  assert(g.bullets.length > 0);
+  assert.equal(g.level, 0);
+  assert.equal(g.bullets.length, 71);
+  assert.equal(g.boss.total, M.boss.hp[0]);
+  assert(Math.abs(Math.hypot(g.bullets[0].vx, g.bullets[0].vy) - 150) < 1e-8);
+  assert(g.bullets.some((b) => b.vy < 0) && g.bullets.some((b) => b.vy > 0));
+  run(g, 62);
+  assert.equal(g.boss.round, 2);
   assert(g.bullets.every((b) => b.boss && b.kind === 0));
   g.boss.hp = 0;
   g.step();
@@ -169,4 +175,19 @@ test("10 simulated minutes at max difficulty with persistent boss and invulnerab
   assert(peak > 100 && peak < 1000);
   assert(shots < 1300);
   console.log({ peak, shots });
+});
+test("upgrade cooldown gates even perfect kills without blocking boss hearts", () => {
+  const g = quiet();
+  for (let i = 0; i < 3; i++) g.reward(g);
+  assert.equal(g.items.length, 1);
+  assert.equal(g.nextUpgrade, 8);
+  for (let i = 0; i < 100; i++) g.reward(g);
+  assert.equal(g.items.length, 1);
+  g.reward({ x: 100, y: 100, boss: true });
+  assert.equal(g.items[1].type, "max");
+  assert.equal(g.nextUpgrade, 8);
+  const next = quiet();
+  next.wave = 2;
+  for (let i = 0; i < 3; i++) next.reward(next);
+  assert.equal(next.nextUpgrade, 6);
 });
