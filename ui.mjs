@@ -1,6 +1,6 @@
-import { M } from "./master.mjs?v=0.4.0";
-import { Game, time } from "./game.mjs?v=0.4.0";
-import { fit, render, bloom, preview } from "./render.mjs?v=0.4.0";
+import { M } from "./master.mjs?v=0.4.1";
+import { Game, time } from "./game.mjs?v=0.4.1";
+import { fit, render, bloom, preview } from "./render.mjs?v=0.4.1";
 const $ = (s) => document.querySelector(s);
 const glyphs = {
   N: "M0 32V0H9L23 18V0H32V32H23L9 14V32Z",
@@ -109,8 +109,8 @@ function update() {
   hearts.ariaLabel = g.life + " / " + M.lives;
   $("#number").textContent = "WAVE " + String(g.wave + 1).padStart(2, "0");
   $("#pattern").textContent = g.resting
-    ? "次は " + g.queue[0].name
-    : g.pattern.name;
+    ? "次は " + M.cadence[(g.wave + 1) % M.cadence.length][1]
+    : g.cadence[1] + " · " + g.pattern.name;
 }
 function resize() {
   drag = null;

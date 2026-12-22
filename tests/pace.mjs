@@ -1,6 +1,6 @@
 // Reproducible maximum difficulty load, including all pattern families.
-import { Game } from "../game.mjs?v=0.4.0";
-import { M } from "../master.mjs?v=0.4.0";
+import { Game } from "../game.mjs?v=0.4.1";
+import { M } from "../master.mjs?v=0.4.1";
 const game = new Game(
   800,
   68,

@@ -1,5 +1,5 @@
-import { M } from "./master.mjs?v=0.4.0";
-import { tau, clamp, swept } from "./geometry.mjs?v=0.4.0";
+import { M } from "./master.mjs?v=0.4.1";
+import { tau, clamp, swept } from "./geometry.mjs?v=0.4.1";
 const { cos, sin, abs, min, max, PI } = Math;
 const { width: W, step: dt, radius: R } = M;
 export function time(seconds) {
@@ -12,9 +12,9 @@ export function time(seconds) {
     pad(n % 60)
   );
 }
-// Draw from each family without replacement. Always start with the signature spiral.
-function deck(first, random) {
-  const groups = M.patterns.map((list, family) =>
+// Shuffle the motifs independently of the fixed nine-part rhythm.
+function deck(previous, random) {
+  const cards = M.patterns.flatMap((list, family) =>
     list.map(([name, mode, kind, lobes = 1]) => ({
       name,
       mode,
@@ -23,15 +23,16 @@ function deck(first, random) {
       family,
     })),
   );
-  const order = [];
-  for (let i = 0; i < M.patterns[0].length; i++) {
-    for (const group of groups) {
-      const index =
-        first && !order.length ? 0 : Math.floor(random() * group.length);
-      order.push(group.splice(index, 1)[0]);
-    }
+  shuffle(cards, random);
+  if (cards[0].name === previous) cards.push(cards.shift());
+  return cards;
+}
+function shuffle(items, random) {
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [items[i], items[j]] = [items[j], items[i]];
   }
-  return order;
+  return items;
 }
 export function bullet(x, y, a, speed, kind, tint = 0) {
   return {
@@ -193,16 +194,18 @@ export class Game {
   }
   begin() {
     this.wave++;
-    if (!this.queue.length) this.queue = deck(this.wave === 0, this.random);
+    if (!this.queue.length) this.queue = deck(this.pattern?.name, this.random);
     this.pattern = this.queue.shift();
-    if (!this.queue.length) this.queue = deck(false, this.random);
+    this.cadence = M.cadence[this.wave % M.cadence.length];
+    this.sign = this.random() < 0.5 ? -1 : 1;
+    this.part = 0;
     this.elapsed = this.fire = this.row = 0;
     if (this.wave === 0) {
       this.bullets = [];
-      // Seed the opening spiral, keeping reaction space on short displays.
+      // Seed the opening pattern, keeping reaction space on short displays.
       const rings = min(
         M.warmRings,
-        Math.floor((this.y - this.originY - 115) / M.spacing),
+        Math.floor((this.y - this.originY - 115) / (M.spacing * 1.23)),
       );
       for (let i = max(0, rings); i > 0; i--)
         this.emit((i * M.spacing) / speedAt(0));
@@ -220,33 +223,69 @@ export class Game {
     this.y = clamp(this.y + dy, R, this.h - R);
   }
   emit(age = 0) {
-    const j = this.row++,
-      p = this.pattern;
-    const speed = speedAt(this.t);
+    const [mode, , division] = this.cadence;
+    const p = this.pattern,
+      j = this.row;
     const n = p.mode === "density" && j % 2 ? M.rays / 2 : M.rays;
-    const x = W / 2 + (p.mode === "willow" ? 36 * sin(j * 0.065) : 0),
-      y = this.originY;
+    const parts = division || n / 2;
+    // Every slot completes a whole set of groups before the next rest.
+    if (!this.part) {
+      const base = M.spacing / speedAt(this.t);
+      const factor =
+        mode === "beat"
+          ? M.beat[j % M.beat.length]
+          : mode === "echo"
+            ? M.echo[j % 2]
+            : 1;
+      const duration = max(parts * dt, base * factor);
+      if (
+        !age &&
+        this.elapsed + (duration * (parts - 1)) / parts >= M.fireSeconds
+      ) {
+        this.fire = M.fireSeconds;
+        return;
+      }
+      this.interval = duration / parts;
+      this.groups = Array.from({ length: parts }, (_, i) => i);
+      if (mode === "shuffle") shuffle(this.groups, this.random);
+      const offset = p.mode === "willow" ? 36 * sin(j * 0.065) : 0;
+      this.source = W / 2 + offset;
+      if (
+        Math.hypot(this.source - this.x, this.originY - this.y) < M.safeSpawn
+      ) {
+        this.source += this.x < this.source ? 95 : -95;
+      }
+    }
+    const group = this.groups[this.part];
+    const speed = speedAt(this.t);
     for (let i = 0; i < n; i++) {
-      let { a, v, size } = ringPoint(p, j, i, n, 1);
-      // Open a gently moving lane by nudging nearby rays toward its edges.
-      const lane = PI / 2 + 0.16 * sin(j * 0.065 + this.wave);
-      const diff = Math.atan2(sin(a - lane), cos(a - lane));
-      if (abs(diff) < 0.18)
-        a += (diff < 0 ? -1 : 1) * 0.067 * (1 - abs(diff) / 0.18);
-      const b = bullet(x, y, a, speed * v, p.kind, i);
+      // Opposite rays share a group. Checkerboard switches adjacent
+      // pairs on successive rings, keeping all sectors equally active.
+      const slot = mode === "check" ? (Math.floor(i / 2) + j) % 2 : i % parts;
+      if (slot !== group) continue;
+      const { a, v, size } = ringPoint(p, j, i, n, this.sign);
+      const angle = a + (mode === "check" && j % 2 ? PI / n : 0);
+      const chase = mode === "echo" && j % 2 ? 1.04 : 1;
+      const b = bullet(
+        this.source,
+        this.originY,
+        angle,
+        speed * v * chase,
+        p.kind,
+        i,
+      );
       b.size = size;
       b.family = p.family;
       b.age = age;
       b.x += age * b.vx;
       b.y += age * b.vy;
-      if ((b.x - this.x) ** 2 + (b.y - this.y) ** 2 < M.safeSpawn ** 2) {
-        // Never create a bullet on the player, even near the source.
-        if (age > 0) continue;
-        const shift = this.x < W / 2 ? 95 : -95;
-        b.x += shift;
-      }
       this.bullets.push(b);
     }
+    if (++this.part === parts) {
+      this.part = 0;
+      this.row++;
+    }
+    if (!age) this.fire += this.interval;
   }
   step() {
     if (!this.life) return;
@@ -256,7 +295,6 @@ export class Game {
     this.shield = max(0, this.shield - dt);
     if (!this.resting && (this.fire -= dt) <= 1e-9) {
       this.emit();
-      this.fire += M.spacing / speedAt(this.t);
     }
     let count = 0;
     for (const b of this.bullets) {

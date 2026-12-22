@@ -1,6 +1,6 @@
-import { ringPoint } from "./game.mjs?v=0.4.0";
-import { M } from "./master.mjs?v=0.4.0";
-import { shapes, tau } from "./geometry.mjs?v=0.4.0";
+import { ringPoint } from "./game.mjs?v=0.4.1";
+import { M } from "./master.mjs?v=0.4.1";
+import { shapes, tau } from "./geometry.mjs?v=0.4.1";
 const { sin, cos, min, PI } = Math;
 export function fit(canvas, w = M.width) {
   const box = canvas.getBoundingClientRect(),

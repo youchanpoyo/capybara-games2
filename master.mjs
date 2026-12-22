@@ -1,7 +1,7 @@
 // 試遊用の仮設定。距離は横幅390の論理座標、時間は秒。
 export const M = {
   title: "NOVA BLOOM",
-  version: "0.4.0",
+  version: "0.4.1",
   width: 390,
   step: 1 / 120,
   radius: 5,
@@ -36,8 +36,22 @@ export const M = {
     "虹色",
     "カラフル",
   ],
-  fireSeconds: 15,
-  pauseSeconds: 2,
+  fireSeconds: 4.7,
+  pauseSeconds: 0.3,
+  // 方式、表示名、1リングの分割数。対角は実際の発射位置数から決める。
+  cadence: [
+    ["all", "全周同時", 1],
+    ["oddEven", "奇数偶数", 2],
+    ["thirds", "3分割", 3],
+    ["quarters", "4分割", 4],
+    ["pairs", "対角発射", 0],
+    ["check", "市松模様", 2],
+    ["echo", "追いかけ", 1],
+    ["beat", "拍子発射", 1],
+    ["shuffle", "ランダム交互", 4],
+  ],
+  beat: [0.65, 0.65, 0.65, 2.05],
+  echo: [0.6, 1.4],
   // 経過秒、基準弾速。リング間の距離を保って速度を上げる。
   speed: [
     [0, 60],
