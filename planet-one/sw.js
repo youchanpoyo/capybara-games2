@@ -1,4 +1,4 @@
-const version="1798037641901", files=["manifest.webmanifest","planet-192.png","planet-512.png","assets/cover-AK3i4esi.webp","assets/facilities-CbvbSPqI.webp","assets/index-2najWCVu.js","assets/index-DxBc-Yp3.css","assets/map-C40NsQv3.js","assets/three-core-BGsCbWmv.js"]
+const version="1798037945548", files=["manifest.webmanifest","planet-192.png","planet-512.png","assets/cover-AK3i4esi.webp","assets/facilities-CbvbSPqI.webp","assets/index-BJlK94Wu.css","assets/index-DDhEWP7K.js","assets/map-B22pmlv8.js","assets/three-core-BGsCbWmv.js"]
 const root = self.registration.scope
 const prefix = 'planet-one:' + root
 const name = prefix + version
