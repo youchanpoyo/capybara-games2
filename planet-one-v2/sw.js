@@ -1,4 +1,4 @@
-const version=1798054251511,files=["LICENSES.txt","app.webmanifest","icon.png","icon.svg","index.html","assets/index-C4q4m-Dt.css","assets/index-CmkhZJ5P.js"];
+const version=1798071760708,files=["LICENSES.txt","app.webmanifest","icon.png","icon.svg","index.html","assets/arrival-BY5jrXin.webp","assets/index-D5xDomda.css","assets/index-DmgeV4gs.js"];
 const scope = self.registration.scope,
   prefix = 'po2:' + scope + ':',
   key = prefix + version
